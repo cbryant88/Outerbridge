@@ -5,7 +5,7 @@ import { Grid, Button, Box, Stack } from '@mui/material';
 
 // project imports
 import MainCard from 'ui-component/cards/MainCard';
-import ContractCard from './ContractCard';
+import ItemCard from 'ui-component/cards/ItemCard';
 import ContractDialog from './ContractDialog';
 import ContractEmptySVG from 'assets/images/contract_empty.svg';
 
@@ -84,12 +84,10 @@ const Contracts = () => {
             <Grid container spacing={gridSpacing}>
                 {!isLoading && getAllContractsApi.data && getAllContractsApi.data.map((data, index) => (
                     <Grid key={index} item lg={4} md={6} sm={6} xs={12}>
-                        <ContractCard 
+                        <ItemCard 
                             isLoading={isLoading}
                             onClick={() => edit(data._id)} 
-                            name={data.name} 
-                            address={data.address} 
-                            network={data.network}
+                            data={data}
                         />
                     </Grid>
                 ))}
@@ -97,7 +95,7 @@ const Contracts = () => {
             {!isLoading && (!getAllContractsApi.data || getAllContractsApi.data.length === 0) && (
                 <Stack sx={{ alignItems: 'center', justifyContent: 'center' }} flexDirection="column">
                     <Box sx={{ p: 2, height: 'auto' }}>
-                        <img style={{ objectFit: 'cover', height: '30vh', width: 'auto' }} src={ContractEmptySVG} alt="WorkflowEmptySVG" />
+                        <img style={{ objectFit: 'cover', height: '30vh', width: 'auto' }} src={ContractEmptySVG} alt="ContractEmptySVG" />
                     </Box>
                     <div>No Contracts Yet</div>
                 </Stack>

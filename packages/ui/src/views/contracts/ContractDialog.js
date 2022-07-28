@@ -21,6 +21,8 @@ import {
     DialogActions,
     DialogContent, 
     DialogTitle,
+    Stack,
+    IconButton,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { useTheme } from '@mui/material/styles';
@@ -35,7 +37,7 @@ import InputParameters from 'views/inputs/InputParameters';
 import CredentialInput from 'views/inputs/CredentialInput';
 
 // Icons
-import { IconExclamationMark, IconCheck, IconX } from '@tabler/icons';
+import { IconExclamationMark, IconCheck, IconX, IconArrowUpRightCircle, IconCopy } from '@tabler/icons';
 
 // API
 import contractsApi from "api/contracts";
@@ -44,7 +46,7 @@ import contractsApi from "api/contracts";
 import useApi from "hooks/useApi";
 
 // Const
-import { contract_details, networks } from "store/constant";
+import { contract_details, networks, networkExplorers } from "store/constant";
 
 import useNotifier from 'utils/useNotifier';
 
@@ -109,7 +111,7 @@ const ContractDialog = ({
             name: contractData.contractInfo.name,
             abi: contractData.contractInfo.abi,
             address: contractData.contractInfo.address,
-            credential: JSON.stringify(contractData.credentials)
+            providerCredential: JSON.stringify(contractData.credentials)
         }
         const createResp = await contractsApi.createNewContract(createNewContractBody);
         if (createResp.data) {
@@ -150,7 +152,7 @@ const ContractDialog = ({
             name: contractData.contractInfo.name,
             abi: contractData.contractInfo.abi,
             address: contractData.contractInfo.address,
-            credential: JSON.stringify(contractData.credentials)
+            providerCredential: JSON.stringify(contractData.credentials)
         }
         const saveResp = await contractsApi.updateContract(dialogProps.id, saveContractBody);
         if (saveResp.data) {
@@ -170,6 +172,40 @@ const ContractDialog = ({
         } else {
             enqueueSnackbar({
                 message: 'Failed to save contract',
+                options: {
+                    key: new Date().getTime() + Math.random(),
+                    variant: 'error',
+                    persist: true,
+                    action: key => (
+                        <Button style={{color: 'white'}} onClick={() => closeSnackbar(key)}>
+                            <IconX />
+                        </Button>
+                    ),
+                },
+            });
+            onCancel();
+        }
+    }
+
+    const deleteContract = async() => {
+        const deleteResp = await contractsApi.deleteContract(dialogProps.id);
+        if (deleteResp.data) {
+            enqueueSnackbar({
+                message: 'Contract deleted',
+                options: {
+                    key: new Date().getTime() + Math.random(),
+                    variant: 'success',
+                    action: key => (
+                        <Button style={{color: 'white'}} onClick={() => closeSnackbar(key)}>
+                            <IconX />
+                        </Button>
+                    ),
+                },
+            });
+            onConfirm();
+        } else {
+            enqueueSnackbar({
+                message: 'Failed to delete contract',
                 options: {
                     key: new Date().getTime() + Math.random(),
                     variant: 'error',
@@ -229,9 +265,23 @@ const ContractDialog = ({
     };
 
     const paramsChanged = (formParams, paramsType) => {
+
+        // Because formParams options can be changed due to show hide options, 
+        // To avoid that, replace with original details options
+
+        const credentialMethodParam = formParams.find((param) => param.name === 'credentialMethod');
+        const credentialMethodParamIndex = formParams.findIndex((param) => param.name === 'credentialMethod');
+        
+        if (credentialMethodParam !== undefined) {
+            const originalParam = contractDetails[paramsType].find((param) => param.name === 'credentialMethod');
+            if (originalParam !== undefined) {
+                formParams[credentialMethodParamIndex]['options'] = originalParam.options;
+            }
+        }
+
         const updateContractDetails = {
             ...contractDetails,
-            [paramsType]: [...formParams, ...contractDetails[paramsType]]
+            [paramsType]: formParams
         };
         setContractDetails(updateContractDetails);
     };
@@ -243,15 +293,15 @@ const ContractDialog = ({
                 const abi = await fetchABI(formValues, paramsType);
                 if (abi) {
                     const updateFormValues = {
-                        abi,
+                        submit: true,
                         ...formValues
                     };
+                    updateFormValues.abi = abi;
                     const updateContractData = {
                         ...contractData,
-                        [paramsType]: {...updateFormValues, submit: true}
+                        [paramsType]: updateFormValues
                     };
                     setContractData(updateContractData);
-                    setExpanded(false);
                 } else {
                     setInvalidAddress(true);
                     const updateContractData = {
@@ -394,9 +444,9 @@ const ContractDialog = ({
 
         contractData.networks = { network: contractResponseData.network, submit: true };
         contractData.contractInfo = { ...contractResponseData, submit: true };
-        if (contractResponseData.credential) {
+        if (contractResponseData.providerCredential) {
             try {
-                contractData.credentials = JSON.parse(contractResponseData.credential);
+                contractData.credentials = JSON.parse(contractResponseData.providerCredential);
             } catch(e) { 
                 console.error(e); 
             }
@@ -453,8 +503,22 @@ const ContractDialog = ({
             </DialogTitle>
             <DialogContent>
 
-                <Chip sx={{mb: 2}} icon={<IconExclamationMark />} label="You can only add contract which has been publicly verified" color="warning" />
+                {dialogProps.type === 'ADD' && <Chip sx={{mb: 1}} icon={<IconExclamationMark />} label="You can only add contract which has been publicly verified" color="warning" />}
                 
+                {contractData && contractData.contractInfo && contractData.contractInfo.address && dialogProps.type === 'EDIT' && 
+                <Box sx={{ p: 2 }}>
+                    <Typography sx={{ p: 1 }} variant="overline">ADDRESS</Typography>
+                    <Stack direction="row" sx={{ p: 1 }}>
+                        <Typography sx={{ p: 1, borderRadius: 10, backgroundColor: theme.palette.primary.light, width: 'max-content', height: 'max-content' }} variant="h5">{contractData.contractInfo.address}</Typography>
+                        <IconButton title="Copy Address" color="primary" onClick={() => navigator.clipboard.writeText(contractData.contractInfo.address)}>
+                            <IconCopy />
+                        </IconButton>
+                        <IconButton title="Open in Block Explorer" color="primary" onClick={() => window.open(`${networkExplorers[contractData.networks.network]}/address/${contractData.contractInfo.address}`, "_blank")}>
+                            <IconArrowUpRightCircle />
+                        </IconButton>
+                    </Stack>
+                </Box>}
+
                 {/* networks */}
                 <Box sx={{ p: 2 }}>
                     <Accordion expanded={expanded === 'networks'} onChange={handleAccordionChange('networks')}>
@@ -582,6 +646,13 @@ const ContractDialog = ({
                 <Button onClick={onCancel}>
                     {dialogProps.cancelButtonName}
                 </Button>
+                {dialogProps.type === 'EDIT' && <Button 
+                    variant="contained"
+                    color="error"
+                    onClick={() => deleteContract()}
+                >
+                    Delete
+                </Button>}
                 <Button 
                     variant="contained" 
                     disabled={!isReadyToAdd} 
