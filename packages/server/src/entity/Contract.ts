@@ -30,7 +30,7 @@ export class Contract implements IContract {
 	network: string;
 
     @Column('text', { nullable: true })
-	credential: string;
+	providerCredential: string;
 
 	@CreateDateColumn()
     createdDate: Date;
