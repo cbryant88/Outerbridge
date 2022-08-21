@@ -23,7 +23,7 @@ import {
 import IWETH from '@uniswap/v2-periphery/build/IWETH.json';
 
 import axios, { AxiosRequestConfig, Method } from "axios";
-import { UniswapPair } from 'simple-uniswap-sdk';
+import { UniswapPair, UniswapPairSettings } from 'simple-uniswap-sdk';
 import { IToken, nativeTokens } from "./nativeTokens";
 
 class Uniswap implements INode {
@@ -59,6 +59,7 @@ class Uniswap implements INode {
                     {
 						label: 'Swap Tokens',
 						name: 'swapTokens',
+						description: 'Supports uniswap v2 and v3 prices together and returns the best price for swapping.'
 					},
 					{
 						label: 'Get Pairs',
@@ -224,6 +225,39 @@ class Uniswap implements INode {
 					'actions.operation': ['customQuery'],
 				}
 			},
+			{
+				label: 'Slippage Tolerance (%)',
+				name: 'slippage',
+				type: 'number',
+				default: 0.5,
+				optional: true,
+                description: 'How large of a price movement to tolerate before trade will fail to execute. Default to 0.5%.',
+				show: {
+					'actions.operation': ['swapTokens']
+				}
+			},
+			{
+				label: 'Tx Deadline (mins)',
+				name: 'deadlineMinutes',
+				type: 'number',
+				default: 20,
+				optional: true,
+                description: 'Minutes after which the transaction will fail. Default to 20 mins.',
+				show: {
+					'actions.operation': ['swapTokens']
+				}
+			},
+			{
+				label: 'Disable Multihops',
+				name: 'disableMultihops',
+				type: 'boolean',
+				default: false,
+				optional: true,
+                description: 'Restricts swaps to direct pairs only. Default to false.',
+				show: {
+					'actions.operation': ['swapTokens']
+				}
+			},
 		] as INodeParams[];
 	};
 
@@ -280,8 +314,6 @@ class Uniswap implements INode {
                 return returnData;
             }
 
-			const network = networksData.network as string;
-		
 			try {
 				if (dbCollection === undefined || !dbCollection || !dbCollection.Wallet) {
 					return returnData;
@@ -291,7 +323,6 @@ class Uniswap implements INode {
 
 				for (let i = 0; i < wallets.length; i+=1) {
 					const wallet = wallets[i];
-					if (network !== wallet.network) continue;
 					const data = {
 						label: `${wallet.name} (${wallet.network})`,
 						name: JSON.stringify(wallet),
@@ -409,12 +440,22 @@ class Uniswap implements INode {
 					return returnNodeExecutionData(returnItem);
 
 				} else {
+					
+					const slippage = inputParametersData.slippage as string;
+					const deadlineMinutes = inputParametersData.deadlineMinutes as number;
+					const disableMultihops = inputParametersData.disableMultihops as boolean;
+					
 					const uniswapPair = new UniswapPair({
 						fromTokenContractAddress,
 						toTokenContractAddress,
 						ethereumAddress: wallet.address,
 						ethereumProvider: provider,
 						chainId: chainIdLookup[network] as number,
+						settings: new UniswapPairSettings({
+							slippage: (parseFloat(slippage) / 100.0) || 0.0005,
+							deadlineMinutes: deadlineMinutes || 20,
+							disableMultihops: disableMultihops || false,
+						}),
 					});
 
 					const uniswapPairFactory = await uniswapPair.createFactory();
