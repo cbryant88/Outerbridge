@@ -53,7 +53,7 @@ class CreateERC20Token implements INode {
 		this.icon = 'createERC20.svg';
 		this.type = 'action';
 		this.version = 1.0;
-		this.description = 'Create new cryptocurrency token';
+		this.description = 'Create new cryptocurrency token (ERC20)';
         this.incoming = 1;
         this.outgoing = 1;
 		this.networks = [
